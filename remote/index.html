@@ -1,0 +1,342 @@
+<!-- =============================================================================
+FÁJL: control/index.html
+ARTIFACT KÓD: remote_control_panel
+============================================================================= -->
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FileShare - Remote Control</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    .json-output { font-family: 'Courier New', monospace; white-space: pre-wrap; }
+  </style>
+</head>
+<body className="bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 text-white min-h-screen">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+    lucide.createIcons();
+
+    // API URL - módosítsd, ha szükséges
+    const API_URL = '/api/remote/control.php';
+
+    function RemoteControlPanel() {
+      const [masterKey, setMasterKey] = useState('');
+      const [isAuthenticated, setIsAuthenticated] = useState(false);
+      const [activeTab, setActiveTab] = useState('dashboard');
+      const [response, setResponse] = useState(null);
+      const [loading, setLoading] = useState(false);
+      const [error, setError] = useState('');
+
+      // Form states
+      const [settingsParams, setSettingsParams] = useState({});
+      const [newUser, setNewUser] = useState({ username: '', email: '', password: '' });
+      const [deleteUserId, setDeleteUserId] = useState('');
+      const [deleteUploadId, setDeleteUploadId] = useState('');
+      const [testEmail, setTestEmail] = useState('');
+      const [disableMessage, setDisableMessage] = useState('A rendszer karbantartás alatt áll.');
+      const [newAdminPassword, setNewAdminPassword] = useState('');
+
+      const headers = {
+        'Content-Type': 'application/json',
+        'X-Master-Key': masterKey
+      };
+
+      const apiCall = async (action, params = {}) => {
+        setLoading(true);
+        setError('');
+        setResponse(null);
+
+        try {
+          const res = await fetch(API_URL, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ action, params })
+          });
+
+          const data = await res.json();
+          setResponse(data);
+
+          if (!data.success) {
+            setError(data.message || 'Hiba történt');
+          }
+        } catch (err) {
+          setError('Hálózati hiba: ' + err.message);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      const authenticate = () => {
+        if (masterKey.trim()) {
+          setIsAuthenticated(true);
+          apiCall('get_system_info');
+        }
+      };
+
+      if (!isAuthenticated) {
+        return (
+          <div className="flex items-center justify-center min-h-screen p-4">
+            <div className="bg-slate-800 rounded-2xl shadow-2xl p-8 w-full max-w-md">
+              <div className="text-center mb-8">
+                <div className="w-20 h-20 bg-gradient-to-br from-red-600 to-pink-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
+                  <i data-lucide="shield-alert" className="w-10 h-10 text-white"></i>
+                </div>
+                <h1 className="text-3xl font-bold">Remote Control</h1>
+                <p className="text-slate-400 mt-2">Master Key szükséges</p>
+              </div>
+              <div className="space-y-4">
+                <input
+                  type="password"
+                  placeholder="Master Key..."
+                  value={masterKey}
+                  onChange={(e) => setMasterKey(e.target.value)}
+                  className="w-full px-4 py-3 bg-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 text-white placeholder-slate-400"
+                  onKeyPress={(e) => e.key === 'Enter' && authenticate()}
+                />
+                <button
+                  onClick={authenticate}
+                  className="w-full bg-gradient-to-r from-red-600 to-pink-600 font-bold py-3 rounded-lg hover:from-red-700 hover:to-pink-700 transition-all shadow-lg"
+                >
+                  Hitelesítés
+                </button>
+              </div>
+              <p className="text-xs text-slate-500 text-center mt-6">
+                Csak rendszergazdák számára • Ne oszd meg a kulcsot!
+              </p>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="min-h-screen">
+          {/* Header */}
+          <header className="bg-slate-800 border-b border-slate-700">
+            <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+              <div className="flex items-center space-x-4">
+                <div className="w-12 h-12 bg-gradient-to-br from-red-500 to-pink-500 rounded-xl flex items-center justify-center shadow-lg">
+                  <i data-lucide="terminal" className="w-7 h-7 text-white"></i>
+                </div>
+                <div>
+                  <h1 className="text-2xl font-bold">Remote Control Panel</h1>
+                  <p className="text-sm text-slate-400">Távoli vezérlés API-n keresztül</p>
+                </div>
+              </div>
+              <button
+                onClick={() => { setIsAuthenticated(false); setMasterKey(''); }}
+                className="flex items-center space-x-2 px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg transition-colors"
+              >
+                <i data-lucide="log-out" className="w-5 h-5"></i>
+                <span>Kijelentkezés</span>
+              </button>
+            </div>
+          </header>
+
+          <div className="flex">
+            {/* Sidebar */}
+            <aside className="w-64 bg-slate-800 h-screen sticky top-0 p-4 space-y-2">
+              <nav className="space-y-1">
+                {[
+                  { id: 'dashboard', icon: 'layout-dashboard', label: 'Áttekintés' },
+                  { id: 'settings', icon: 'settings', label: 'Beállítások' },
+                  { id: 'users', icon: 'users', label: 'Felhasználók' },
+                  { id: 'uploads', icon: 'folder-open', label: 'Feltöltések' },
+                  { id: 'maintenance', icon: 'wrench', label: 'Karbantartás' },
+                  { id: 'system', icon: 'server', label: 'Rendszer' },
+                  { id: 'backup', icon: 'database', label: 'Backup' }
+                ].map(tab => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
+                      activeTab === tab.id ? 'bg-purple-600 text-white' : 'text-slate-300 hover:bg-slate-700'
+                    }`}
+                  >
+                    <i data-lucide={tab.icon} className="w-5 h-5"></i>
+                    <span className="font-medium">{tab.label}</span>
+                  </button>
+                ))}
+              </nav>
+            </aside>
+
+            {/* Main Content */}
+            <main className="flex-1 p-8">
+              <div className="max-w-6xl mx-auto">
+
+                {/* Dashboard */}
+                {activeTab === 'dashboard' && (
+                  <div>
+                    <h2 className="text-3xl font-bold mb-6">Rendszeráttekintés</h2>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                      <button onClick={() => apiCall('get_system_info')} className="bg-slate-700 p-6 rounded-xl hover:bg-slate-600 transition-all text-left">
+                        <i data-lucide="info" className="w-8 h-8 text-blue-400 mb-3"></i>
+                        <h3 className="font-semibold">Rendszerinfó</h3>
+                        <p className="text-sm text-slate-400">PHP, tárhely, verzió</p>
+                      </button>
+                      <button onClick={() => apiCall('get_activity', { limit: 10 })} className="bg-slate-700 p-6 rounded-xl hover:bg-slate-600 transition-all text-left">
+                        <i data-lucide="activity" className="w-8 h-8 text-green-400 mb-3"></i>
+                        <h3 className="font-semibold">Aktivitás</h3>
+                        <p className="text-sm text-slate-400">Legutóbbi események</p>
+                      </button>
+                      <button onClick={() => apiCall('list_uploads')} className="bg-slate-700 p-6 rounded-xl hover:bg-slate-600 transition-all text-left">
+                        <i data-lucide="upload" className="w-8 h-8 text-purple-400 mb-3"></i>
+                        <h3 className="font-semibold">Feltöltések</h3>
+                        <p className="text-sm text-slate-400">Aktív megosztások</p>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Settings */}
+                {activeTab === 'settings' && (
+                  <div>
+                    <h2 className="text-3xl font-bold mb-6">Beállítások</h2>
+                    <div className="bg-slate-800 rounded-xl p-6 space-y-4">
+                      <button onClick={() => apiCall('get_settings')} className="w-full bg-purple-600 hover:bg-purple-700 py-3 rounded-lg font-medium">
+                        Beállítások lekérése
+                      </button>
+                      <div className="space-y-3">
+                        <input placeholder="Kulcs (pl. max_file_size)" className="w-full px-4 py-2 bg-slate-700 rounded-lg" onChange={(e) => setSettingsParams({...settingsParams, [e.target.name]: e.target.value})} name="max_file_size" />
+                        <input placeholder="Érték" className="w-full px-4 py-2 bg-slate-700 rounded-lg" name="value" />
+                        <button onClick={() => apiCall('update_settings', settingsParams)} className="w-full bg-green-600 hover:bg-green-700 py-3 rounded-lg font-medium">
+                          Frissítés
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Users */}
+                {activeTab === 'users' && (
+                  <div>
+                    <h2 className="text-3xl font-bold mb-6">Felhasználók</h2>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                      <div className="bg-slate-800 rounded-xl p-6">
+                        <h3 className="font-semibold mb-4">Új felhasználó</h3>
+                        <input placeholder="Felhasználónév" className="w-full mb-3 px-4 py-2 bg-slate-700 rounded-lg" value={newUser.username} onChange={(e) => setNewUser({...newUser, username: e.target.value})} />
+                        <input placeholder="Email" className="w-full mb-3 px-4 py-2 bg-slate-700 rounded-lg" value={newUser.email} onChange={(e) => setNewUser({...newUser, email: e.target.value})} />
+                        <input placeholder="Jelszó" type="password" className="w-full mb-3 px-4 py-2 bg-slate-700 rounded-lg" value={newUser.password} onChange={(e) => setNewUser({...newUser, password: e.target.value})} />
+                        <button onClick={() => apiCall('create_user', newUser)} className="w-full bg-blue-600 hover:bg-blue-700 py-3 rounded-lg font-medium">
+                          Létrehozás
+                        </button>
+                      </div>
+                      <div className="bg-slate-800 rounded-xl p-6">
+                        <h3 className="font-semibold mb-4">Törlés</h3>
+                        <input placeholder="User ID" className="w-full mb-3 px-4 py-2 bg-slate-700 rounded-lg" value={deleteUserId} onChange={(e) => setDeleteUserId(e.target.value)} />
+                        <button onClick={() => apiCall('delete_user', { user_id: deleteUserId })} className="w-full bg-red-600 hover:bg-red-700 py-3 rounded-lg font-medium">
+                          Törlés
+                        </button>
+                        <button onClick={() => apiCall('list_users')} className="w-full mt-3 bg-purple-600 hover:bg-purple-700 py-3 rounded-lg font-medium">
+                          Lista frissítése
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Uploads */}
+                {activeTab === 'uploads' && (
+                  <div>
+                    <h2 className="text-3xl font-bold mb-6">Feltöltések</h2>
+                    <div className="bg-slate-800 rounded-xl p-6 space-y-4">
+                      <button onClick={() => apiCall('list_uploads')} className="w-full bg-purple-600 hover:bg-purple-700 py-3 rounded-lg font-medium">
+                        Aktív feltöltések
+                      </button>
+                      <input placeholder="Upload ID törléshez" className="w-full px-4 py-2 bg-slate-700 rounded-lg" value={deleteUploadId} onChange={(e) => setDeleteUploadId(e.target.value)} />
+                      <button onClick={() => apiCall('delete_upload', { upload_id: deleteUploadId })} className="w-full bg-red-600 hover:bg-red-700 py-3 rounded-lg font-medium">
+                        Törlés
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Maintenance */}
+                {activeTab === 'maintenance' && (
+                  <div>
+                    <h2 className="text-3xl font-bold mb-6">Karbantartás</h2>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <button onClick={() => apiCall('cleanup_expired')} className="bg-orange-600 hover:bg-orange-700 py-4 rounded-xl font-medium">
+                        Lejárt fájlok törlése
+                      </button>
+                      <button onClick={() => apiCall('test_ftp')} className="bg-cyan-600 hover:bg-cyan-700 py-4 rounded-xl font-medium">
+                        FTP teszt
+                      </button>
+                      <div className="md:col-span-2 space-y-3">
+                        <input placeholder="Teszt email" className="w-full px-4 py-2 bg-slate-700 rounded-lg" value={testEmail} onChange={(e) => setTestEmail(e.target.value)} />
+                        <button onClick={() => apiCall('test_email', { email: testEmail })} className="w-full bg-green-600 hover:bg-green-700 py-3 rounded-lg font-medium">
+                          Email küldés
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* System */}
+                {activeTab === 'system' && (
+                  <div>
+                    <h2 className="text-3xl font-bold mb-6">Rendszer vezérlés</h2>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div>
+                        <input placeholder="Üzenet" className="w-full mb-3 px-4 py-2 bg-slate-700 rounded-lg" value={disableMessage} onChange={(e) => setDisableMessage(e.target.value)} />
+                        <button onClick={() => apiCall('disable_system', { message: disableMessage })} className="w-full bg-red-600 hover:bg-red-700 py-3 rounded-lg font-medium">
+                          Rendszer kikapcsolása
+                        </button>
+                      </div>
+                      <button onClick={() => apiCall('enable_system')} className="bg-green-600 hover:bg-green-700 py-3 rounded-lg font-medium">
+                        Rendszer bekapcsolása
+                      </button>
+                      <div className="md:col-span-2 space-y-3">
+                        <input placeholder="Új admin jelszó" type="password" className="w-full px-4 py-2 bg-slate-700 rounded-lg" value={newAdminPassword} onChange={(e) => setNewAdminPassword(e.target.value)} />
+                        <button onClick={() => apiCall('change_admin_password', { new_password: newAdminPassword })} className="w-full bg-purple-600 hover:bg-purple-700 py-3 rounded-lg font-medium">
+                          Admin jelszó módosítása
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Backup */}
+                {activeTab === 'backup' && (
+                  <div>
+                    <h2 className="text-3xl font-bold mb-6">Adatbázis Backup</h2>
+                    <button onClick={() => apiCall('backup_database')} className="bg-indigo-600 hover:bg-indigo-700 py-4 rounded-xl font-medium">
+                      Backup készítése
+                    </button>
+                  </div>
+                )}
+
+                {/* Response Output */}
+                {(loading || response || error) && (
+                  <div className="mt-8 bg-slate-800 rounded-xl p-6">
+                    <h3 className="font-semibold mb-3 flex items-center">
+                      <i data-lucide={loading ? "loader-2" : response?.success ? "check-circle" : "alert-circle"} className={`w-5 h-5 mr-2 ${loading ? 'animate-spin text-yellow-400' : response?.success ? 'text-green-400' : 'text-red-400'}`}></i>
+                      {loading ? 'Feldolgozás...' : response?.success ? 'Sikeres' : 'Hiba'}
+                    </h3>
+                    {error && <p className="text-red-400 mb-3">{error}</p>}
+                    {response && (
+                      <pre className="json-output text-xs text-slate-300 bg-slate-900 p-4 rounded-lg overflow-x-auto">
+                        {JSON.stringify(response, null, 2)}
+                      </pre>
+                    )}
+                  </div>
+                )}
+              </div>
+            </main>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<RemoteControlPanel />);
+  </script>
+</body>
+</html>

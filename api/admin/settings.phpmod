@@ -1,0 +1,64 @@
+<?php
+require_once __DIR__ . '/../../config.php';
+require_once __DIR__ . '/../../Settings.php';
+require_once __DIR__ . '/../../UserManager.php';
+
+header('Content-Type: application/json');
+
+if (!isset($_SESSION['admin_authenticated'])) {
+    jsonResponse(['success' => false, 'message' => 'Unauthorized'], 401);
+}
+
+$settings = new Settings();
+$logger   = new ActivityLogger();
+
+$allowedKeys = [
+    'site_name', 'ftp_host', 'ftp_user', 'ftp_password',
+    'smtp_host', 'smtp_user', 'smtp_password', 'smtp_port', 'smtp_secure'
+];
+
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    $data = $settings->getAll();
+    $data['admin_password'] = '****';
+    $data['ftp_password']   = $data['ftp_password'] ? '****' : '';
+    $data['smtp_password']  = $data['smtp_password'] ? '****' : '';
+    jsonResponse($data);
+}
+
+elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $input = json_decode(file_get_contents('php://input'), true);
+    if (!$input || !is_array($input)) {
+        jsonResponse(['success' => false, 'message' => 'Invalid JSON'], 400);
+    }
+
+    try {
+        if (!empty($input['new_admin_password'])) {
+            $settings->updateAdminPassword($input['new_admin_password']);
+            unset($input['new_admin_password']);
+            $logger->log('admin_action', 'Admin jelszó megváltoztatva');
+        }
+
+        foreach (['ftp_password', 'smtp_password'] as $field) {
+            if (isset($input[$field]) && trim($input[$field]) === '****') {
+                unset($input[$field]);
+            }
+        }
+
+        $filteredInput = array_intersect_key($input, array_flip($allowedKeys));
+
+        if (!empty($filteredInput)) {
+            $settings->updateMultiple($filteredInput);
+            $logger->log('admin_action', 'Beállítások frissítve');
+        }
+
+        jsonResponse(['success' => true, 'message' => 'Beállítások mentve']);
+    }
+    catch (Exception $e) {
+        error_log('SETTINGS ERROR: ' . $e->getMessage());
+        jsonResponse(['success' => false, 'message' => 'Szerver hiba'], 500);
+    }
+}
+
+else {
+    jsonResponse(['success' => false, 'message' => 'Method not allowed'], 405);
+}

@@ -1,0 +1,271 @@
+<!-- =============================================================================
+FÁJL: download/index.html
+ARTIFACT KÓD: download_page
+============================================================================= -->
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FileShare - Letöltés</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+const { useState, useEffect } = React;
+
+// Lucide ikonok inicializálása
+lucide.createIcons();
+
+function DownloadPage() {
+  const [fileInfo, setFileInfo] = useState(null);
+  const [downloading, setDownloading] = useState(false);
+  const [countdown, setCountdown] = useState(5);
+  const [expired, setExpired] = useState(false);
+  const [password, setPassword] = useState('');
+  const [passwordCorrect, setPasswordCorrect] = useState(false);
+  const [showPasswordInput, setShowPasswordInput] = useState(false);
+
+  // Szimulált fájl adat betöltése az URL-ből
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const fileId = urlParams.get('id');
+    const isExpired = urlParams.get('expired') === 'true';
+
+    if (isExpired) {
+      setExpired(true);
+      return;
+    }
+
+    if (fileId) {
+      // Szimulált szerver válasz
+      setTimeout(() => {
+        setFileInfo({
+          id: fileId,
+          name: 'dokumentumok_2025.zip',
+          size: '87.3 MB',
+          uploaded: '2025.11.12 14:30',
+          expires: '2025.11.19 14:30',
+          downloadsLeft: 1,
+          passwordProtected: true,
+          password: 'titkos123' // csak demo
+        });
+        setShowPasswordInput(true);
+      }, 800);
+    } else {
+      setFileInfo(null);
+    }
+  }, []);
+
+  // Visszaszámlálás a letöltéshez
+  useEffect(() => {
+    if (downloading && countdown > 0) {
+      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+      return () => clearTimeout(timer);
+    } else if (downloading && countdown === 0) {
+      // Automatikus letöltés indítása
+      handleDownload();
+    }
+  }, [downloading, countdown]);
+
+  const checkPassword = () => {
+    if (password === fileInfo.password) {
+      setPasswordCorrect(true);
+      setShowPasswordInput(false);
+    } else {
+      alert('Helytelen jelszó!');
+    }
+  };
+
+  const startDownload = () => {
+    if (fileInfo.passwordProtected && !passwordCorrect) {
+      alert('Előbb add meg a jelszót!');
+      return;
+    }
+    setDownloading(true);
+  };
+
+  const handleDownload = () => {
+    // Szimulált letöltés
+    const link = document.createElement('a');
+    link.href = `https://fileshare.example.com/files/${fileInfo.id}/${fileInfo.name}`;
+    link.download = fileInfo.name;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    alert('Letöltés megkezdve!');
+    setDownloading(false);
+    setCountdown(5);
+
+    // Ha csak 1 letöltés volt hátra
+    if (fileInfo.downloadsLeft === 1) {
+      setTimeout(() => {
+        alert('A fájl letöltése után automatikusan törlésre kerül.');
+        setFileInfo(null);
+      }, 1000);
+    }
+  };
+
+  const formatFileSize = (size) => size;
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 flex items-center justify-center p-4">
+      <div className="w-full max-w-2xl">
+        {/* Logo & Title */}
+        <div className="text-center mb-10">
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-2xl shadow-lg mb-4">
+            <i data-lucide="download" className="w-8 h-8 text-white"></i>
+          </div>
+          <h1 className="text-4xl font-bold text-slate-800 mb-2">Fájl Letöltése</h1>
+          <p className="text-lg text-slate-600">Biztonságos, gyors, egy kattintás</p>
+        </div>
+
+        {/* Main Card */}
+        <div className="bg-white rounded-2xl shadow-xl p-8">
+
+          {/* Expired State */}
+          {expired && (
+            <div className="text-center py-12">
+              <i data-lucide="alert-triangle" className="w-20 h-20 text-red-500 mx-auto mb-4"></i>
+              <h2 className="text-2xl font-bold text-slate-800 mb-2">A link lejárt</h2>
+              <p className="text-slate-600">Ez a fájl már nem érhető el.</p>
+            </div>
+          )}
+
+          {/* Loading State */}
+          {!fileInfo && !expired && (
+            <div className="text-center py-12">
+              <i data-lucide="loader-2" className="w-16 h-16 text-blue-600 mx-auto mb-4 animate-spin"></i>
+              <p className="text-slate-600">Fájl adatok betöltése...</p>
+            </div>
+          )}
+
+          {/* File Info */}
+          {fileInfo && !expired && (
+            <div>
+              <div className="bg-gradient-to-r from-emerald-50 to-teal-50 rounded-xl p-6 mb-6 border border-emerald-200">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center space-x-4">
+                    <div className="w-14 h-14 bg-white rounded-xl shadow flex items-center justify-center">
+                      <i data-lucide="file-archive" className="w-8 h-8 text-emerald-600"></i>
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-bold text-slate-800">{fileInfo.name}</h3>
+                      <p className="text-sm text-slate-600">{formatFileSize(fileInfo.size)}</p>
+                    </div>
+                  </div>
+                  {fileInfo.passwordProtected && (
+                    <div className="flex items-center space-x-1 text-amber-600">
+                      <i data-lucide="lock" className="w-5 h-5"></i>
+                      <span className="text-sm font-medium">Jelszóval védett</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <p className="text-slate-500">Feltöltve</p>
+                    <p className="font-medium text-slate-800">{fileInfo.uploaded}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-500">Lejárat</p>
+                    <p className="font-medium text-slate-800">{fileInfo.expires}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-500">Hátramaradó letöltések</p>
+                    <p className="font-medium text-slate-800">{fileInfo.downloadsLeft}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-500">Állapot</p>
+                    <p className="font-medium text-emerald-600">Elérhető</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Password Input */}
+              {showPasswordInput && !passwordCorrect && (
+                <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl">
+                  <div className="flex items-center space-x-2 mb-3">
+                    <i data-lucide="shield" className="w-5 h-5 text-amber-600"></i>
+                    <p className="font-medium text-amber-800">Jelszó szükséges</p>
+                  </div>
+                  <div className="flex space-x-2">
+                    <input
+                      type="password"
+                      placeholder="Add meg a jelszót..."
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && checkPassword()}
+                      className="flex-1 px-4 py-2 border border-amber-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                    <button
+                      onClick={checkPassword}
+                      className="px-5 py-2 bg-amber-600 text-white font-medium rounded-lg hover:bg-amber-700 transition-colors"
+                    >
+                      Ellenőrzés
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Download Button */}
+              {!downloading && (
+                <button
+                  onClick={startDownload}
+                  disabled={fileInfo.passwordProtected && !passwordCorrect}
+                  className={`w-full py-5 rounded-xl font-bold text-lg transition-all duration-300 flex items-center justify-center space-x-3 shadow-lg ${
+                    fileInfo.passwordProtected && !passwordCorrect
+                      ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
+                      : 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-700 hover:to-teal-700'
+                  }`}
+                >
+                  <i data-lucide="download-cloud" className="w-7 h-7"></i>
+                  <span>{fileInfo.passwordProtected && !passwordCorrect ? 'Előbb add meg a jelszót' : 'Letöltés indítása'}</span>
+                </button>
+              )}
+
+              {/* Countdown */}
+              {downloading && (
+                <div className="mt-6 p-6 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl border border-blue-200 text-center">
+                  <i data-lucide="clock" className="w-8 h-8 text-blue-600 mx-auto mb-3"></i>
+                  <p className="text-lg font-semibold text-blue-800">Letöltés indul...</p>
+                  <p className="text-4xl font-bold text-blue-900 mt-2">{countdown}</p>
+                  <p className="text-sm text-blue-600 mt-2">Másodperc</p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Security & Info Footer */}
+        <div className="mt-8 text-center text-sm text-slate-500 space-y-1">
+          <p className="flex items-center justify-center space-x-1">
+            <i data-lucide="lock" className="w-4 h-4"></i>
+            <span>End-to-end titkosítás</span>
+          </p>
+          <p className="flex items-center justify-center space-x-1">
+            <i data-lucide="shield-check" className="w-4 h-4"></i>
+            <span>Nincs tárolás a letöltés után</span>
+          </p>
+          <p className="flex items-center justify-center space-x-1">
+            <i data-lucide="zap" className="w-4 h-4"></i>
+            <span>Gyors, közvetlen letöltés</span>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+        
+        // Majd a végére:
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<DownloadPage />);
+    </script>
+</body>
+</html>

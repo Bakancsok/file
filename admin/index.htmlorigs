@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FileShare - Admin Panel</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root"></div>
+    <script>
+        const { createElement: e, useState, useEffect } = React;
+        const { createRoot } = ReactDOM;
+
+        function AdminPanel() {
+          const [activeTab, setActiveTab] = useState('dashboard');
+          const [isAuthenticated, setIsAuthenticated] = useState(false);
+          const [password, setPassword] = useState('');
+          const [settings, setSettings] = useState(null);
+          const [users, setUsers] = useState([]);
+          const [stats, setStats] = useState(null);
+          const [activities, setActivities] = useState([]);
+          const [loading, setLoading] = useState(false);
+          const [message, setMessage] = useState({ text: '', type: '' });
+
+          const handleLogin = async () => {
+            setLoading(true);
+            try {
+              const response = await fetch('/api/admin/login.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password })
+              });
+              const data = await response.json();
+              if (data.success) {
+                setIsAuthenticated(true);
+                loadData();
+              } else {
+                showMessage('Hibás jelszó', 'error');
+              }
+            } catch (error) {
+              showMessage('Kapcsolódási hiba', 'error');
+            }
+            setLoading(false);
+          };
+
+          const loadData = async () => {
+            try {
+              const [settingsRes, usersRes, statsRes, activityRes] = await Promise.all([
+                fetch('/api/admin/settings.php'),
+                fetch('/api/admin/users.php'),
+                fetch('/api/admin/stats.php'),
+                fetch('/api/admin/activity.php')
+              ]);
+              
+              setSettings(await settingsRes.json());
+              setUsers(await usersRes.json());
+              setStats(await statsRes.json());
+              setActivities(await activityRes.json());
+            } catch (error) {
+              showMessage('Adatok betöltése sikertelen', 'error');
+            }
+          };
+
+          const showMessage = (text, type = 'success') => {
+            setMessage({ text, type });
+            setTimeout(() => setMessage({ text: '', type: '' }), 3000);
+          };
+
+          if (!isAuthenticated) {
+            return e(LoginScreen, { onLogin: handleLogin, password, setPassword, loading });
+          }
+
+          return e('div', { className: 'min-h-screen bg-gray-50' },
+            e(Header, { activeTab, setActiveTab, onLogout: () => setIsAuthenticated(false) }),
+            
+            message.text && e('div', { 
+              className: `fixed top-20 right-4 px-6 py-3 rounded-lg shadow-lg z-50 ${
+                message.type === 'error' ? 'bg-red-500' : 'bg-green-500'
+              } text-white`
+            }, message.text),
+
+            e('div', { className: 'max-w-7xl mx-auto px-4 py-8' },
+              activeTab === 'dashboard' && e(Dashboard, { stats }),
+              activeTab === 'settings' && e(SettingsPanel, { settings, showMessage, loadData }),
+              activeTab === 'users' && e(UsersPanel, { users, showMessage, loadData }),
+              activeTab === 'activity' && e(ActivityPanel, { activities })
+            )
+          );
+        }
+
+        function LoginScreen({ onLogin, password, setPassword, loading }) {
+          const handleKeyPress = (ev) => {
+            if (ev.key === 'Enter') onLogin();
+          };
+
+          return e('div', { className: 'min-h-screen bg-gradient-to-br from-indigo-600 to-purple-700 flex items-center justify-center p-4' },
+            e('div', { className: 'bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md' },
+              e('div', { className: 'text-center mb-8' },
+                e('div', { className: 'inline-flex items-center justify-center w-16 h-16 bg-indigo-100 rounded-full mb-4 text-4xl' }, '🔒'),
+                e('h1', { className: 'text-3xl font-bold text-gray-900' }, 'Admin Panel'),
+                e('p', { className: 'text-gray-600 mt-2' }, 'FileShare Platform')
+              ),
+              
+              e('div', { className: 'space-y-6' },
+                e('div', null,
+                  e('label', { className: 'block text-sm font-medium text-gray-700 mb-2' }, 'Admin Jelszó'),
+                  e('input', {
+                    type: 'password',
+                    value: password,
+                    onChange: (ev) => setPassword(ev.target.value),
+                    onKeyPress: handleKeyPress,
+                    className: 'w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent',
+                    placeholder: 'Írd be a jelszót'
+                  })
+                ),
+                
+                e('button', {
+                  onClick: onLogin,
+                  disabled: loading,
+                  className: 'w-full bg-indigo-600 text-white py-3 rounded-lg font-medium hover:bg-indigo-700 transition disabled:opacity-50'
+                }, loading ? 'Bejelentkezés...' : 'Bejelentkezés')
+              )
+            )
+          );
+        }
+
+        function Header({ activeTab, setActiveTab, onLogout }) {
+          const tabs = [
+            { id: 'dashboard', label: 'Áttekintés', icon: '📊' },
+            { id: 'settings', label: 'Beállítások', icon: '⚙️' },
+            { id: 'users', label: 'Munkatársak', icon: '👥' },
+            { id: 'activity', label: 'Aktivitás', icon: '📋' }
+          ];
+
+          return e('header', { className: 'bg-white shadow-sm border-b border-gray-200' },
+            e('div', { className: 'max-w-7xl mx-auto px-4' },
+              e('div', { className: 'flex items-center justify-between h-16' },
+                e('div', { className: 'flex items-center space-x-8' },
+                  e('h1', { className: 'text-xl font-bold text-indigo-600' }, 'FileShare Admin'),
+                  e('nav', { className: 'flex space-x-1' },
+                    tabs.map(tab =>
+                      e('button', {
+                        key: tab.id,
+                        onClick: () => setActiveTab(tab.id),
+                        className: `flex items-center px-4 py-2 rounded-lg transition ${
+                          activeTab === tab.id
+                            ? 'bg-indigo-50 text-indigo-600 font-medium'
+                            : 'text-gray-600 hover:bg-gray-50'
+                        }`
+                      }, tab.icon + ' ' + tab.label)
+                    )
+                  )
+                ),
+                e('button', {
+                  onClick: onLogout,
+                  className: 'flex items-center px-4 py-2 text-gray-600 hover:text-red-600 transition'
+                }, '🚪 Kilépés')
+              )
+            )
+          );
+        }
+
+        function Dashboard({ stats }) {
+          if (!stats) return e('div', { className: 'text-center py-12' }, 'Betöltés...');
+
+          const cards = [
+            { label: 'Aktív Munkatársak', value: stats.active_users || 0, icon: '👥' },
+            { label: 'Aktív Feltöltések', value: stats.active_uploads || 0, icon: '💾' },
+            { label: 'Összes Fájl', value: stats.total_files || 0, icon: '📁' },
+            { label: 'Letöltések', value: stats.total_downloads || 0, icon: '📥' }
+          ];
+
+          return e('div', null,
+            e('h2', { className: 'text-2xl font-bold text-gray-900 mb-6' }, 'Áttekintés'),
+            e('div', { className: 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6' },
+              cards.map((card, i) =>
+                e('div', { key: i, className: 'bg-white rounded-xl shadow-sm p-6 border border-gray-100' },
+                  e('div', { className: 'text-4xl mb-2' }, card.icon),
+                  e('div', { className: 'text-3xl font-bold text-gray-900 mb-1' }, card.value),
+                  e('div', { className: 'text-sm text-gray-600' }, card.label)
+                )
+              )
+            )
+          );
+        }
+
+        function SettingsPanel({ settings, showMessage, loadData }) {
+          const [formData, setFormData] = useState(settings || {});
+          const [saving, setSaving] = useState(false);
+
+          useEffect(() => {
+            if (settings) setFormData(settings);
+          }, [settings]);
+
+          const handleSave = async () => {
+            setSaving(true);
+            try {
+              const response = await fetch('/api/admin/settings.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(formData)
+              });
+              const data = await response.json();
+              if (data.success) {
+                showMessage('Beállítások mentve');
+                loadData();
+              } else {
+                showMessage('Mentés sikertelen', 'error');
+              }
+            } catch (error) {
+              showMessage('Kapcsolódási hiba', 'error');
+            }
+            setSaving(false);
+          };
+
+          const Input = ({ label, name, type = 'text', ...props }) =>
+            e('div', { className: 'mb-4' },
+              e('label', { className: 'block text-sm font-medium text-gray-700 mb-2' }, label),
+              e('input', {
+                type,
+                value: formData[name] || '',
+                onChange: (ev) => setFormData({ ...formData, [name]: ev.target.value }),
+                className: 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500',
+                ...props
+              })
+            );
+
+          return e('div', null,
+            e('div', { className: 'flex items-center justify-between mb-6' },
+              e('h2', { className: 'text-2xl font-bold text-gray-900' }, 'Beállítások'),
+              e('button', {
+                onClick: handleSave,
+                disabled: saving,
+                className: 'flex items-center px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition disabled:opacity-50'
+              }, saving ? '💾 Mentés...' : '💾 Mentés')
+            ),
+
+            e('div', { className: 'bg-white rounded-xl shadow-sm p-6 border border-gray-100 mb-6' },
+              e('h3', { className: 'text-lg font-semibold text-gray-900 mb-4' }, '⚙️ Általános'),
+              e('div', { className: 'grid grid-cols-1 md:grid-cols-2 gap-4' },
+                e(Input, { label: 'Max. fájlméret (MB)', name: 'max_file_size', type: 'number' }),
+                e(Input, { label: 'Tárolási idő (óra)', name: 'storage_hours', type: 'number' }),
+                e(Input, { label: 'Ügyfél fix email cím', name: 'client_email', type: 'email' })
+              )
+            ),
+
+            e('div', { className: 'bg-white rounded-xl shadow-sm p-6 border border-gray-100 mb-6' },
+              e('h3', { className: 'text-lg font-semibold text-gray-900 mb-4' }, '🖥️ FTP Szerver'),
+              e('div', { className: 'grid grid-cols-1 md:grid-cols-2 gap-4' },
+                e(Input, { label: 'FTP Host', name: 'ftp_host', placeholder: 'ftp.example.com' }),
+                e(Input, { label: 'FTP Port', name: 'ftp_port', type: 'number' }),
+                e(Input, { label: 'Felhasználónév', name: 'ftp_username' }),
+                e(Input, { label: 'Jelszó', name: 'ftp_password', type: 'password' }),
+                e(Input, { label: 'Mappa útvonal', name: 'ftp_path', placeholder: '/uploads' })
+              )
+            ),
+
+            e('div', { className: 'bg-white rounded-xl shadow-sm p-6 border border-gray-100 mb-6' },
+              e('h3', { className: 'text-lg font-semibold text-gray-900 mb-4' }, '📧 Email (SMTP)'),
+              e('div', { className: 'grid grid-cols-1 md:grid-cols-2 gap-4' },
+                e(Input, { label: 'SMTP Host', name: 'smtp_host', placeholder: 'smtp.gmail.com' }),
+                e(Input, { label: 'SMTP Port', name: 'smtp_port', type: 'number' }),
+                e(Input, { label: 'Felhasználónév', name: 'smtp_username', type: 'email' }),
+                e(Input, { label: 'Jelszó', name: 'smtp_password', type: 'password' }),
+                e(Input, { label: 'Feladó Email', name: 'smtp_from_email', type: 'email' }),
+                e(Input, { label: 'Feladó Név', name: 'smtp_from_name' })
+              )
+            ),
+
+            e('div', { className: 'bg-white rounded-xl shadow-sm p-6 border border-gray-100' },
+              e('h3', { className: 'text-lg font-semibold text-gray-900 mb-4' }, '🔒 Admin Jelszó'),
+              e(Input, { label: 'Új admin jelszó', name: 'new_admin_password', type: 'password', placeholder: 'Hagyd üresen, ha nem változtatsz' })
+            )
+          );
+        }
+
+        function UsersPanel({ users, showMessage, loadData }) {
+          const [showModal, setShowModal] = useState(false);
+          const [editUser, setEditUser] = useState(null);
+          const [formData, setFormData] = useState({ username: '', email: '', password: '' });
+
+          const handleSave = async () => {
+            try {
+              const url = editUser ? `/api/admin/users.php?id=${editUser.id}` : '/api/admin/users.php';
+              const method = editUser ? 'PUT' : 'POST';
+              
+              const response = await fetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(formData)
+              });
+              
+              const data = await response.json();
+              if (data.success) {
+                showMessage(editUser ? 'Felhasználó frissítve' : 'Felhasználó létrehozva');
+                setShowModal(false);
+                setEditUser(null);
+                setFormData({ username: '', email: '', password: '' });
+                loadData();
+              } else {
+                showMessage(data.message || 'Művelet sikertelen', 'error');
+              }
+            } catch (error) {
+              showMessage('Kapcsolódási hiba', 'error');
+            }
+          };
+
+          const handleDelete = async (id) => {
+            if (!confirm('Biztosan törölni szeretnéd ezt a felhasználót?')) return;
+            
+            try {
+              const response = await fetch(`/api/admin/users.php?id=${id}`, { method: 'DELETE' });
+              const data = await response.json();
+              if (data.success) {
+                showMessage('Felhasználó törölve');
+                loadData();
+              } else {
+                showMessage('Törlés sikertelen', 'error');
+              }
+            } catch (error) {
+              showMessage('Kapcsolódási hiba', 'error');
+            }
+          };
+
+          return e('div', null,
+            e('div', { className: 'flex items-center justify-between mb-6' },
+              e('h2', { className: 'text-2xl font-bold text-gray-900' }, 'Munkatársak'),
+              e('button', {
+                onClick: () => {
+                  setEditUser(null);
+                  setFormData({ username: '', email: '', password: '' });
+                  setShowModal(true);
+                },
+                className: 'flex items-center px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition'
+              }, '➕ Új munkatárs')
+            ),
+
+            e('div', { className: 'bg-white rounded-xl shadow-sm overflow-hidden border border-gray-100' },
+              e('table', { className: 'w-full' },
+                e('thead', { className: 'bg-gray-50 border-b border-gray-200' },
+                  e('tr', null,
+                    e('th', { className: 'px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase' }, 'Felhasználónév'),
+                    e('th', { className: 'px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase' }, 'Email'),
+                    e('th', { className: 'px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase' }, 'Feltöltések'),
+                    e('th', { className: 'px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase' }, 'Státusz'),
+                    e('th', { className: 'px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase' }, 'Műveletek')
+                  )
+                ),
+                e('tbody', { className: 'divide-y divide-gray-200' },
+                  users.map(user =>
+                    e('tr', { key: user.id, className: 'hover:bg-gray-50' },
+                      e('td', { className: 'px-6 py-4 font-medium text-gray-900' }, user.username),
+                      e('td', { className: 'px-6 py-4 text-gray-600' }, user.email),
+                      e('td', { className: 'px-6 py-4 text-gray-600' }, user.upload_count || 0),
+                      e('td', { className: 'px-6 py-4' },
+                        e('span', { 
+                          className: `px-2 py-1 text-xs rounded-full ${
+                            user.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                          }`
+                        }, user.is_active ? 'Aktív' : 'Inaktív')
+                      ),
+                      e('td', { className: 'px-6 py-4 text-right space-x-2' },
+                        e('button', {
+                          onClick: () => {
+                            setEditUser(user);
+                            setFormData({ username: user.username, email: user.email, password: '' });
+                            setShowModal(true);
+                          },
+                          className: 'text-indigo-600 hover:text-indigo-800'
+                        }, '✏️'),
+                        e('button', {
+                          onClick: () => handleDelete(user.id),
+                          className: 'text-red-600 hover:text-red-800'
+                        }, '🗑️')
+                      )
+                    )
+                  )
+                )
+              )
+            ),
+
+            showModal && e('div', { className: 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4' },
+              e('div', { className: 'bg-white rounded-xl shadow-2xl w-full max-w-md' },
+                e('div', { className: 'flex items-center justify-between p-6 border-b border-gray-200' },
+                  e('h3', { className: 'text-lg font-semibold text-gray-900' }, 
+                    editUser ? 'Munkatárs szerkesztése' : 'Új munkatárs'
+                  ),
+                  e('button', { 
+                    onClick: () => setShowModal(false), 
+                    className: 'text-gray-400 hover:text-gray-600'
+                  }, '✖')
+                ),
+                e('div', { className: 'p-6 space-y-4' },
+                  e('div', null,
+                    e('label', { className: 'block text-sm font-medium text-gray-700 mb-2' }, 'Felhasználónév'),
+                    e('input', {
+                      type: 'text',
+                      value: formData.username,
+                      onChange: (ev) => setFormData({ ...formData, username: ev.target.value }),
+                      className: 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500',
+                      disabled: !!editUser
+                    })
+                  ),
+                  e('div', null,
+                    e('label', { className: 'block text-sm font-medium text-gray-700 mb-2' }, 'Email'),
+                    e('input', {
+                      type: 'email',
+                      value: formData.email,
+                      onChange: (ev) => setFormData({ ...formData, email: ev.target.value }),
+                      className: 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500'
+                    })
+                  ),
+                  e('div', null,
+                    e('label', { className: 'block text-sm font-medium text-gray-700 mb-2' }, 
+                      'Jelszó' + (editUser ? ' (hagyd üresen, ha nem változtatsz)' : '')
+                    ),
+                    e('input', {
+                      type: 'password',
+                      value: formData.password,
+                      onChange: (ev) => setFormData({ ...formData, password: ev.target.value }),
+                      className: 'w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500'
+                    })
+                  )
+                ),
+                e('div', { className: 'flex justify-end space-x-3 p-6 border-t border-gray-200' },
+                  e('button', {
+                    onClick: () => setShowModal(false),
+                    className: 'px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition'
+                  }, 'Mégse'),
+                  e('button', {
+                    onClick: handleSave,
+                    className: 'px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition'
+                  }, 'Mentés')
+                )
+              )
+            )
+          );
+        }
+
+        function ActivityPanel({ activities }) {
+          return e('div', null,
+            e('h2', { className: 'text-2xl font-bold text-gray-900 mb-6' }, 'Aktivitási Napló'),
+            e('div', { className: 'bg-white rounded-xl shadow-sm overflow-hidden border border-gray-100' },
+              e('div', { className: 'divide-y divide-gray-200' },
+                activities.map((activity, i) =>
+                  e('div', { key: i, className: 'p-4 hover:bg-gray-50' },
+                    e('div', { className: 'flex items-start justify-between' },
+                      e('div', { className: 'flex-1' },
+                        e('div', { className: 'flex items-center space-x-2 mb-1' },
+                          e('span', { className: 'font-medium text-gray-900' }, activity.username || 'Rendszer'),
+                          e('span', { className: 'text-gray-400' }, '•'),
+                          e('span', { className: 'text-sm text-gray-600' }, activity.action_type)
+                        ),
+                        e('p', { className: 'text-sm text-gray-600' }, activity.description),
+                        e('div', { className: 'flex items-center space-x-4 mt-2 text-xs text-gray-500' },
+                          e('span', null, 'IP: ' + activity.ip_address),
+                          e('span', null, new Date(activity.created_at).toLocaleString('hu-HU'))
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          );
+        }
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(e(AdminPanel));
+    </script>
+</body>
+</html>

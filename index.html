@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FileShare - Biztonságos Fájlmegosztás</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+        .hero-gradient { background: linear-gradient(135deg, #1e293b 0%, #581c87 50%, #1e293b 100%); }
+        .card-glow { box-shadow: 0 0 40px rgba(99, 102, 241, 0.3); }
+        .card-hover:hover { transform: translateY(-4px); transition: all 0.3s; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script>
+        const { createElement: e, useState } = React;
+        const { createRoot } = ReactDOM;
+
+        function MainPage() {
+          return e('div', { className: 'min-h-screen hero-gradient' },
+            e('div', { className: 'relative' },
+              // Header
+              e('header', { className: 'container mx-auto px-4 py-6' },
+                e('div', { className: 'flex items-center justify-between' },
+                  e('div', { className: 'flex items-center space-x-2' },
+                    e('div', { className: 'w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-lg flex items-center justify-center' },
+                      e('span', { className: 'text-white text-2xl' }, '🛡️')
+                    ),
+                    e('span', { className: 'text-2xl font-bold text-white' }, 'FileShare')
+                  ),
+                  e('a', { 
+                    href: '/admin', 
+                    className: 'text-white hover:text-purple-300 transition text-sm font-medium' 
+                  }, 'Admin')
+                )
+              ),
+
+              // Main Content
+              e('main', { className: 'container mx-auto px-4 py-20' },
+                // Hero Section
+                e('div', { className: 'text-center mb-16' },
+                  e('h1', { className: 'text-5xl md:text-6xl font-bold text-white mb-6' },
+                    'Biztonságos Fájlmegosztás'
+                  ),
+                  e('p', { className: 'text-xl text-purple-200 max-w-2xl mx-auto' },
+                    'Küldj nagy fájlokat egyszerűen, gyorsan és biztonságosan. Titkosítva, időkorláttal.'
+                  )
+                ),
+
+                // Cards Grid
+                e('div', { className: 'grid md:grid-cols-2 gap-8 max-w-5xl mx-auto mb-16' },
+                  // Staff Card
+                  e('div', { className: 'card-hover relative' },
+                    e('div', { className: 'absolute -inset-0.5 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-2xl opacity-75 blur' }),
+                    e('div', { className: 'relative bg-slate-900 rounded-2xl p-8' },
+                      e('div', { className: 'w-16 h-16 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-xl flex items-center justify-center mb-6 text-3xl' }, '👥'),
+                      e('h2', { className: 'text-2xl font-bold text-white mb-3' }, 'Munkatársaknak'),
+                      e('p', { className: 'text-gray-300 mb-6' }, 'Belépés munkatársi fiókkal. Küldj fájlokat bármely email címre.'),
+                      e('ul', { className: 'space-y-3 mb-8' },
+                        e('li', { className: 'flex items-center text-gray-300' },
+                          e('span', { className: 'mr-2' }, '✓'),
+                          'Bejelentkezés szükséges'
+                        ),
+                        e('li', { className: 'flex items-center text-gray-300' },
+                          e('span', { className: 'mr-2' }, '✓'),
+                          'Bármely címre küldhetsz'
+                        ),
+                        e('li', { className: 'flex items-center text-gray-300' },
+                          e('span', { className: 'mr-2' }, '✓'),
+                          'Aktivitás nyomon követés'
+                        )
+                      ),
+                      e('a', {
+                        href: '/staff',
+                        className: 'flex items-center justify-center w-full px-6 py-4 bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-xl font-medium hover:shadow-lg transition'
+                      }, 'Belépés munkatársként →')
+                    )
+                  ),
+
+                  // Client Card
+                  e('div', { className: 'card-hover relative' },
+                    e('div', { className: 'absolute -inset-0.5 bg-gradient-to-r from-purple-500 to-pink-500 rounded-2xl opacity-75 blur' }),
+                    e('div', { className: 'relative bg-slate-900 rounded-2xl p-8' },
+                      e('div', { className: 'w-16 h-16 bg-gradient-to-br from-purple-500 to-pink-500 rounded-xl flex items-center justify-center mb-6 text-3xl' }, '📤'),
+                      e('h2', { className: 'text-2xl font-bold text-white mb-3' }, 'Ügyfeleknek'),
+                      e('p', { className: 'text-gray-300 mb-6' }, 'Egyszerű feltöltés bejelentkezés nélkül. Küldd fájljaidat nekünk!'),
+                      e('ul', { className: 'space-y-3 mb-8' },
+                        e('li', { className: 'flex items-center text-gray-300' },
+                          e('span', { className: 'mr-2' }, '✓'),
+                          'Nincs regisztráció'
+                        ),
+                        e('li', { className: 'flex items-center text-gray-300' },
+                          e('span', { className: 'mr-2' }, '✓'),
+                          'Gyors és egyszerű'
+                        ),
+                        e('li', { className: 'flex items-center text-gray-300' },
+                          e('span', { className: 'mr-2' }, '✓'),
+                          'Fix címzett'
+                        )
+                      ),
+                      e('a', {
+                        href: '/client',
+                        className: 'flex items-center justify-center w-full px-6 py-4 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-xl font-medium hover:shadow-lg transition'
+                      }, 'Fájlok küldése →')
+                    )
+                  )
+                ),
+
+                // Info Cards
+                e('div', { className: 'grid md:grid-cols-3 gap-6 max-w-4xl mx-auto' },
+                  e('div', { className: 'bg-white bg-opacity-5 backdrop-blur-sm rounded-xl p-6 border border-white border-opacity-10' },
+                    e('div', { className: 'text-4xl mb-4' }, '🔒'),
+                    e('h3', { className: 'text-lg font-semibold text-white mb-2' }, 'Titkosítva'),
+                    e('p', { className: 'text-sm text-gray-400' }, 'Minden fájl AES-256 titkosítással védett')
+                  ),
+                  e('div', { className: 'bg-white bg-opacity-5 backdrop-blur-sm rounded-xl p-6 border border-white border-opacity-10' },
+                    e('div', { className: 'text-4xl mb-4' }, '⏰'),
+                    e('h3', { className: 'text-lg font-semibold text-white mb-2' }, 'Időkorlátos'),
+                    e('p', { className: 'text-sm text-gray-400' }, 'Automatikus törlés 48 óra után')
+                  ),
+                  e('div', { className: 'bg-white bg-opacity-5 backdrop-blur-sm rounded-xl p-6 border border-white border-opacity-10' },
+                    e('div', { className: 'text-4xl mb-4' }, '⚡'),
+                    e('h3', { className: 'text-lg font-semibold text-white mb-2' }, 'Gyors'),
+                    e('p', { className: 'text-sm text-gray-400' }, 'Nagy fájlok feltöltése FTP-n keresztül')
+                  )
+                )
+              ),
+
+              // Footer
+              e('footer', { className: 'container mx-auto px-4 py-8 text-center text-purple-300 text-sm' },
+                e('p', null, '© 2024 FileShare Platform - Minden jog fenntartva'),
+                e('p', { className: 'mt-2' }, 'Biztonságos fájlmegosztás vállalkozásoknak')
+              )
+            )
+          );
+        }
+
+        // Render
+        const root = createRoot(document.getElementById('root'));
+        root.render(e(MainPage));
+    </script>
+</body>
+</html>

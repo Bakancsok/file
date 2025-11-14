@@ -1,0 +1,249 @@
+<!-- =============================================================================
+FÁJL: client/index.html
+ARTIFACT KÓD: client_upload
+============================================================================= -->
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FileShare - Fájl Küldés</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useRef } = React;
+
+// Lucide ikonok inicializálása
+lucide.createIcons();
+
+function ClientUpload() {
+  const [file, setFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [shareLink, setShareLink] = useState('');
+  const [copied, setCopied] = useState(false);
+  const fileInputRef = useRef(null);
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.currentTarget.classList.add('border-blue-500', 'bg-blue-50');
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    e.currentTarget.classList.remove('border-blue-500', 'bg-blue-50');
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.currentTarget.classList.remove('border-blue-500', 'bg-blue-50');
+    const droppedFile = e.dataTransfer.files[0];
+    if (droppedFile) handleFile(droppedFile);
+  };
+
+  const handleFileSelect = (e) => {
+    const selectedFile = e.target.files[0];
+    if (selectedFile) handleFile(selectedFile);
+  };
+
+  const handleFile = (selectedFile) => {
+    if (selectedFile.size > 100 * 1024 * 1024) {
+      alert('Hiba: A fájl nagyobb, mint 100MB!');
+      return;
+    }
+    setFile(selectedFile);
+    setShareLink('');
+    setCopied(false);
+  };
+
+  const removeFile = () => {
+    setFile(null);
+    setShareLink('');
+    setCopied(false);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const uploadFile = () => {
+    if (!file) return;
+
+    setUploading(true);
+    setUploadProgress(0);
+    setShareLink('');
+
+    // Szimulált feltöltés
+    let progress = 0;
+    const interval = setInterval(() => {
+      progress += 15;
+      setUploadProgress(progress);
+      if (progress >= 100) {
+        clearInterval(interval);
+        setUploading(false);
+        setUploadProgress(0);
+
+        // Generálunk egyedi linket
+        const uniqueId = Math.random().toString(36).substring(2, 10);
+        const link = `https://fileshare.example.com/get/${uniqueId}`;
+        setShareLink(link);
+        alert('Fájl sikeresen feltöltve!');
+      }
+    }, 250);
+  };
+
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(shareLink).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  const formatFileSize = (bytes) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-cyan-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-2xl">
+        {/* Logo & Title */}
+        <div className="text-center mb-10">
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-indigo-500 to-cyan-500 rounded-2xl shadow-lg mb-4">
+            <i data-lucide="send" className="w-8 h-8 text-white"></i>
+          </div>
+          <h1 className="text-4xl font-bold text-slate-800 mb-2">Fájl Küldés</h1>
+          <p className="text-lg text-slate-600">Egyszerű, gyors, biztonságos – csak húzd ide a fájlt!</p>
+        </div>
+
+        {/* Upload Card */}
+        <div className="bg-white rounded-2xl shadow-xl p-8">
+          {!file ? (
+            <div
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={() => fileInputRef.current?.click()}
+              className="border-4 border-dashed border-slate-300 rounded-2xl p-16 text-center cursor-pointer transition-all duration-300 hover:border-indigo-400 hover:bg-indigo-50"
+            >
+              <i data-lucide="cloud-upload" className="w-20 h-20 text-slate-400 mx-auto mb-6"></i>
+              <p className="text-xl font-semibold text-slate-700 mb-2">Húzd ide a fájlt</p>
+              <p className="text-sm text-slate-500 mb-4">vagy kattints a tallózáshoz</p>
+              <p className="text-xs text-slate-400">Max. 100MB • Egy fájl egyszerre</p>
+              <input
+                ref={fileInputRef}
+                type="file"
+                onChange={handleFileSelect}
+                className="hidden"
+              />
+            </div>
+          ) : (
+            <div>
+              {/* Selected File */}
+              <div className="bg-gradient-to-r from-indigo-50 to-cyan-50 rounded-xl p-6 mb-6 border border-indigo-200">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-4">
+                    <div className="w-12 h-12 bg-white rounded-lg shadow flex items-center justify-center">
+                      <i data-lucide="file-text" className="w-7 h-7 text-indigo-600"></i>
+                    </div>
+                    <div>
+                      <p className="font-semibold text-slate-800 text-lg">{file.name}</p>
+                      <p className="text-sm text-slate-600">{formatFileSize(file.size)}</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={removeFile}
+                    className="text-red-500 hover:text-red-700 transition-colors"
+                    title="Eltávolítás"
+                  >
+                    <i data-lucide="x" className="w-6 h-6"></i>
+                  </button>
+                </div>
+              </div>
+
+              {/* Upload Button */}
+              {!shareLink && (
+                <button
+                  onClick={uploadFile}
+                  disabled={uploading}
+                  className="w-full bg-gradient-to-r from-indigo-600 to-cyan-600 text-white font-bold py-4 rounded-xl hover:from-indigo-700 hover:to-cyan-700 disabled:from-indigo-400 disabled:to-cyan-400 disabled:cursor-not-allowed transition-all duration-300 flex items-center justify-center space-x-3 text-lg shadow-lg"
+                >
+                  {uploading ? (
+                    <>
+                      <i data-lucide="loader-2" className="w-6 h-6 animate-spin"></i>
+                      <span>Feltöltés... {uploadProgress}%</span>
+                    </>
+                  ) : (
+                    <>
+                      <i data-lucide="upload-cloud" className="w-6 h-6"></i>
+                      <span>Feltöltés és link generálása</span>
+                    </>
+                  )}
+                </button>
+              )}
+
+              {/* Share Link */}
+              {shareLink && (
+                <div className="mt-6 p-6 bg-gradient-to-r from-green-50 to-emerald-50 rounded-xl border border-green-200">
+                  <div className="flex items-center space-x-3 mb-3">
+                    <i data-lucide="check-circle" className="w-7 h-7 text-green-600"></i>
+                    <p className="text-lg font-semibold text-green-800">Fájl készen áll a megosztásra!</p>
+                  </div>
+                  <div className="flex items-center space-x-3">
+                    <input
+                      type="text"
+                      value={shareLink}
+                      readOnly
+                      className="flex-1 px-4 py-3 bg-white border border-green-300 rounded-lg font-mono text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+                    />
+                    <button
+                      onClick={copyToClipboard}
+                      className={`px-5 py-3 rounded-lg font-semibold transition-all duration-300 flex items-center space-x-2 ${
+                        copied
+                          ? 'bg-green-600 text-white'
+                          : 'bg-green-500 text-white hover:bg-green-600'
+                      }`}
+                    >
+                      {copied ? (
+                        <>
+                          <i data-lucide="check" className="w-5 h-5"></i>
+                          <span>Másolva!</span>
+                        </>
+                      ) : (
+                        <>
+                          <i data-lucide="copy" className="w-5 h-5"></i>
+                          <span>Másolás</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <p className="text-xs text-green-700 mt-3 text-center">
+                    A link 7 napig érvényes • Letöltés után törlődik
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Info Footer */}
+        <div className="mt-8 text-center text-sm text-slate-500">
+          <p>End-to-end titkosítás • Nincs regisztráció • Egy kattintás és kész</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+        
+        // Majd a végére:
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<ClientUpload />);
+    </script>
+</body>
+</html>

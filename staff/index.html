@@ -1,0 +1,388 @@
+<!-- =============================================================================
+FÁJL: staff/index.html
+ARTIFACT KÓD: staff_upload
+============================================================================= -->
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FileShare - Munkatársi Belépés</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+const { useState, useRef } = React;
+
+// Lucide ikonok inicializálása
+lucide.createIcons();
+
+function StaffUpload() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [user, setUser] = useState(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+
+  const [files, setFiles] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [sharedLinks, setSharedLinks] = useState([]);
+  const [selectedProject, setSelectedProject] = useState('general');
+  const fileInputRef = useRef(null);
+
+  // Szimulált felhasználók
+  const validUsers = [
+    { email: 'kovacs.bela@ceg.hu', password: 'jelszo123', name: 'Kovács Béla', role: 'Projektvezető', department: 'IT' },
+    { email: 'nagy.anna@ceg.hu', password: 'anna2025', name: 'Nagy Anna', role: 'Marketing', department: 'Marketing' },
+    { email: 'toth.gabor@ceg.hu', password: 'gabor123', name: 'Tóth Gábor', role: 'Pénzügy', department: 'Pénzügy' }
+  ];
+
+  const projects = [
+    { id: 'general', name: 'Általános' },
+    { id: 'project-alpha', name: 'Projekt Alpha' },
+    { id: 'project-beta', name: 'Projekt Beta' },
+    { id: 'hr-docs', name: 'HR Dokumentumok' },
+    { id: 'finance', name: 'Pénzügyi Jelentések' }
+  ];
+
+  const handleLogin = (e) => {
+    e.preventDefault();
+    setLoginError('');
+
+    const foundUser = validUsers.find(u => u.email === email && u.password === password);
+    if (foundUser) {
+      setUser(foundUser);
+      setIsLoggedIn(true);
+    } else {
+      setLoginError('Hibás email vagy jelszó!');
+    }
+  };
+
+  const handleLogout = () => {
+    setIsLoggedIn(false);
+    setUser(null);
+    setEmail('');
+    setPassword('');
+    setFiles([]);
+    setSharedLinks([]);
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.currentTarget.classList.add('border-blue-500', 'bg-blue-50');
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    e.currentTarget.classList.remove('border-blue-500', 'bg-blue-50');
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.currentTarget.classList.remove('border-blue-500', 'bg-blue-50');
+    const droppedFiles = Array.from(e.dataTransfer.files);
+    handleFiles(droppedFiles);
+  };
+
+  const handleFileSelect = (e) => {
+    const selectedFiles = Array.from(e.target.files);
+    handleFiles(selectedFiles);
+  };
+
+  const handleFiles = (newFiles) => {
+    const validFiles = newFiles.filter(file => file.size <= 500 * 1024 * 1024); // Max 500MB
+    const invalidFiles = newFiles.filter(file => file.size > 500 * 1024 * 1024);
+
+    if (invalidFiles.length > 0) {
+      alert(`Figyelmeztetés: ${invalidFiles.length} fájl nagyobb, mint 500MB, ezért kihagyásra került.`);
+    }
+
+    setFiles(prev => [...prev, ...validFiles]);
+  };
+
+  const removeFile = (index) => {
+    setFiles(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const uploadFiles = async () => {
+    if (files.length === 0) return;
+
+    setUploading(true);
+    setUploadProgress(0);
+
+    let progress = 0;
+    const interval = setInterval(() => {
+      progress += 8;
+      setUploadProgress(progress);
+      if (progress >= 100) {
+        clearInterval(interval);
+        setUploading(false);
+        setUploadProgress(0);
+
+        const projectName = projects.find(p => p.id === selectedProject)?.name || 'Ismeretlen';
+
+        const links = files.map(file => ({
+          name: file.name,
+          size: formatFileSize(file.size),
+          project: projectName,
+          link: `https://fileshare.ceg.hu/s/${Math.random().toString(36).substring(2, 12)}`,
+          uploaded: new Date().toLocaleString('hu-HU'),
+          expires: '30 nap múlva'
+        }));
+
+        setSharedLinks(prev => [...prev, ...links]);
+        setFiles([]);
+        alert('Fájlok sikeresen feltöltve a vállalat tárhelyére!');
+      }
+    }, 400);
+  };
+
+  const formatFileSize = (bytes) => {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
+  const copyToClipboard = (text) => {
+    navigator.clipboard.writeText(text).then(() => {
+      alert('Link másolva!');
+    });
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
+      {/* Login Screen */}
+      {!isLoggedIn ? (
+        <div className="flex items-center justify-center min-h-screen p-4">
+          <div className="w-full max-w-md">
+            <div className="bg-white rounded-2xl shadow-2xl p-8 text-slate-800">
+              <div className="text-center mb-8">
+                <div className="w-20 h-20 bg-gradient-to-br from-blue-600 to-cyan-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
+                  <i data-lucide="building-2" className="w-10 h-10 text-white"></i>
+                </div>
+                <h1 className="text-3xl font-bold">Munkatársi Belépés</h1>
+                <p className="text-slate-600 mt-2">FileShare Vállalati Rendszer</p>
+              </div>
+
+              <form onSubmit={handleLogin} className="space-y-5">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-2">Email</label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="nev@ceg.hu"
+                    required
+                    className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-2">Jelszó</label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    required
+                    className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                {loginError && (
+                  <p className="text-red-600 text-sm text-center">{loginError}</p>
+                )}
+                <button
+                  type="submit"
+                  className="w-full bg-gradient-to-r from-blue-600 to-cyan-600 text-white font-bold py-3 rounded-lg hover:from-blue-700 hover:to-cyan-700 transition-all shadow-lg"
+                >
+                  Belépés
+                </button>
+              </form>
+
+              <p className="text-xs text-slate-500 text-center mt-6">
+                Csak vállalati email címmel • 2FA ajánlott
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Header */}
+          <header className="bg-slate-800 border-b border-slate-700">
+            <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+              <div className="flex items-center space-x-4">
+                <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-xl flex items-center justify-center shadow-lg">
+                  <i data-lucide="briefcase" className="w-7 h-7 text-white"></i>
+                </div>
+                <div>
+                  <h1 className="text-2xl font-bold">FileShare Enterprise</h1>
+                  <p className="text-sm text-slate-400">Üdv, <strong>{user.name}</strong> • {user.department}</p>
+                </div>
+              </div>
+              <button
+                onClick={handleLogout}
+                className="flex items-center space-x-2 px-4 py-2 bg-slate-700 hover:bg-slate-600 rounded-lg transition-colors"
+              >
+                <i data-lucide="log-out" className="w-5 h-5"></i>
+                <span>Kijelentkezés</span>
+              </button>
+            </div>
+          </header>
+
+          <div className="flex">
+            {/* Sidebar */}
+            <aside className="w-64 bg-slate-800 h-screen sticky top-0 p-4 space-y-2">
+              <div className="bg-slate-700 rounded-lg p-4 mb-4">
+                <p className="text-xs text-slate-400 uppercase">Projekt kiválasztása</p>
+                <select
+                  value={selectedProject}
+                  onChange={(e) => setSelectedProject(e.target.value)}
+                  className="w-full mt-2 px-3 py-2 bg-slate-600 text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  {projects.map(proj => (
+                    <option key={proj.id} value={proj.id}>{proj.name}</option>
+                  ))}
+                </select>
+              </div>
+              <nav className="space-y-1">
+                <a href="#" className="flex items-center space-x-3 px-4 py-3 bg-blue-600 rounded-lg">
+                  <i data-lucide="upload" className="w-5 h-5"></i>
+                  <span className="font-medium">Feltöltés</span>
+                </a>
+                <a href="#" className="flex items-center space-x-3 px-4 py-3 hover:bg-slate-700 rounded-lg transition-colors">
+                  <i data-lucide="folder-open" className="w-5 h-5"></i>
+                  <span>Fájlok</span>
+                </a>
+                <a href="#" className="flex items-center space-x-3 px-4 py-3 hover:bg-slate-700 rounded-lg transition-colors">
+                  <i data-lucide="users" className="w-5 h-5"></i>
+                  <span>Csoportok</span>
+                </a>
+              </nav>
+            </aside>
+
+            {/* Main Content */}
+            <main className="flex-1 p-8">
+              <div className="max-w-5xl mx-auto">
+                <h2 className="text-3xl font-bold mb-8">Fájlok feltöltése</h2>
+
+                {/* Upload Area */}
+                <div className="bg-slate-800 rounded-xl shadow-xl p-8 mb-8 border border-slate-700">
+                  <div
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="border-2 border-dashed border-slate-600 rounded-xl p-12 text-center transition-all duration-200 cursor-pointer hover:border-blue-500"
+                  >
+                    <i data-lucide="cloud-upload" className="w-16 h-16 text-slate-400 mx-auto mb-4"></i>
+                    <p className="text-xl font-semibold mb-2">Húzd ide a fájlokat</p>
+                    <p className="text-sm text-slate-400">vagy kattints a tallózáshoz</p>
+                    <p className="text-xs text-slate-500 mt-2">Max. 500MB / fájl • Több fájl támogatott</p>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      onChange={handleFileSelect}
+                      className="hidden"
+                    />
+                  </div>
+
+                  {/* Selected Files */}
+                  {files.length > 0 && (
+                    <div className="mt-6">
+                      <h3 className="text-lg font-semibold mb-3">Feltöltendő fájlok ({files.length})</h3>
+                      <div className="space-y-2 mb-4">
+                        {files.map((file, index) => (
+                          <div key={index} className="flex items-center justify-between bg-slate-700 rounded-lg p-3">
+                            <div className="flex items-center space-x-3">
+                              <i data-lucide="file" className="w-5 h-5 text-slate-400"></i>
+                              <div>
+                                <p className="font-medium">{file.name}</p>
+                                <p className="text-xs text-slate-400">{formatFileSize(file.size)}</p>
+                              </div>
+                            </div>
+                            <button
+                              onClick={() => removeFile(index)}
+                              className="text-red-400 hover:text-red-300"
+                            >
+                              <i data-lucide="x" className="w-5 h-5"></i>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                      <button
+                        onClick={uploadFiles}
+                        disabled={uploading}
+                        className="w-full bg-gradient-to-r from-blue-600 to-cyan-600 font-bold py-3 rounded-lg hover:from-blue-700 hover:to-cyan-700 disabled:from-slate-600 disabled:cursor-not-allowed transition-all flex items-center justify-center space-x-2"
+                      >
+                        {uploading ? (
+                          <>
+                            <i data-lucide="loader-2" className="w-5 h-5 animate-spin"></i>
+                            <span>Feltöltés... {uploadProgress}%</span>
+                          </>
+                        ) : (
+                          <>
+                            <i data-lucide="upload" className="w-5 h-5"></i>
+                            <span>Feltöltés indítása</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Shared Links */}
+                {sharedLinks.length > 0 && (
+                  <div className="bg-slate-800 rounded-xl shadow-xl p-8 border border-slate-700">
+                    <h3 className="text-xl font-bold mb-6 flex items-center">
+                      <i data-lucide="link" className="w-6 h-6 mr-2 text-blue-400"></i>
+                      Megosztott linkek
+                    </h3>
+                    <div className="space-y-3">
+                      {sharedLinks.map((item, index) => (
+                        <div key={index} className="bg-slate-700 rounded-lg p-4 flex items-center justify-between">
+                          <div className="flex-1">
+                            <p className="font-medium">{item.name}</p>
+                            <p className="text-xs text-slate-400">{item.size} • {item.project} • {item.expires}</p>
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <input
+                              type="text"
+                              value={item.link}
+                              readOnly
+                              className="px-3 py-2 bg-slate-600 text-xs font-mono rounded w-48"
+                            />
+                            <button
+                              onClick={() => copyToClipboard(item.link)}
+                              className="p-2 bg-blue-600 hover:bg-blue-700 rounded transition-colors"
+                            >
+                              <i data-lucide="copy" className="w-4 h-4"></i>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </main>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+        
+        // Majd a végére:
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<StaffUpload />);
+    </script>
+</body>
+</html>
